@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>単価比較アプリ</title>
+    <meta name="description" content="商品の容量と価格から単価を計算して比較するアプリ">
+    <meta name="theme-color" content="#4f46e5">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/x-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💰</text></svg>">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            color: #4f46e5;
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            color: #6b7280;
+            font-size: 14px;
+        }
+
+        .product {
+            background: #f8fafc;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 2px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        .product.winner {
+            border-color: #10b981;
+            background: #ecfdf5;
+        }
+
+        .product-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #374151;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        .input-group label {
+            display: block;
+            font-size: 14px;
+            color: #374151;
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+
+        .input-field {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e5e7eb;
+            border-radius: 10px;
+            font-size: 16px;
+            background: white;
+            cursor: pointer;
+            transition: border-color 0.3s ease;
+            user-select: none;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+        }
+
+        .input-field:focus {
+            outline: none;
+            border-color: #4f46e5;
+        }
+
+        .unit-price {
+            text-align: center;
+            padding: 15px;
+            background: white;
+            border-radius: 10px;
+            margin-top: 10px;
+            border: 2px solid #e5e7eb;
+        }
+
+        .unit-price-label {
+            font-size: 12px;
+            color: #6b7280;
+            margin-bottom: 5px;
+        }
+
+        .unit-price-value {
+            font-size: 20px;
+            font-weight: bold;
+            color: #4f46e5;
+        }
+
+        .winner-badge {
+            background: #10b981;
+            color: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-top: 10px;
+            display: inline-block;
+        }
+
+
+
+        /* テンキーのスタイル */
+        .numpad-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .numpad {
+            background: white;
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            max-width: 300px;
+            width: 90%;
+        }
+
+        .numpad-display {
+            background: #f3f4f6;
+            border-radius: 10px;
+            padding: 15px;
+            text-align: right;
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            min-height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            border: 2px solid #e5e7eb;
+        }
+
+        .numpad-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(6, 1fr);
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .numpad-btn.wide {
+            grid-column: span 2;
+        }
+
+        .numpad-btn.tall {
+            grid-row: span 2;
+        }
+
+        .numpad-btn {
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            background: #f8fafc;
+            color: #374151;
+        }
+
+        .numpad-btn:hover {
+            background: #e2e8f0;
+            transform: translateY(-1px);
+        }
+
+        .numpad-btn:active {
+            transform: translateY(0);
+        }
+
+        .numpad-btn.special {
+            background: #4f46e5;
+            color: white;
+        }
+
+        .numpad-btn.special:hover {
+            background: #4338ca;
+        }
+
+        .numpad-btn.delete {
+            background: #ef4444;
+            color: white;
+        }
+
+        .numpad-btn.delete:hover {
+            background: #dc2626;
+        }
+
+        .numpad-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .savings {
+            text-align: center;
+            padding: 15px;
+            background: #fef3c7;
+            border-radius: 10px;
+            margin-top: 10px;
+        }
+
+        .savings-label {
+            font-size: 12px;
+            color: #92400e;
+            margin-bottom: 5px;
+        }
+
+        .savings-value {
+            font-size: 16px;
+            font-weight: bold;
+            color: #92400e;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>💰 単価比較アプリ</h1>
+            <p>どちらがお得か簡単に比較できます</p>
+        </div>
+
+        <div class="product" id="product1">
+            <div class="product-title">商品A</div>
+            <div class="input-group">
+                <label for="volume1">容量（ml/g/個など）</label>
+                <input type="text" id="volume1" class="input-field" placeholder="容量を入力" readonly>
+            </div>
+            <div class="input-group">
+                <label for="price1">価格（円）</label>
+                <input type="text" id="price1" class="input-field" placeholder="価格を入力" readonly>
+            </div>
+            <div class="unit-price" id="unitPrice1">
+                <div class="unit-price-label">単価</div>
+                <div class="unit-price-value">--</div>
+            </div>
+        </div>
+
+        <div class="product" id="product2">
+            <div class="product-title">商品B</div>
+            <div class="input-group">
+                <label for="volume2">容量（ml/g/個など）</label>
+                <input type="text" id="volume2" class="input-field" placeholder="容量を入力" readonly>
+            </div>
+            <div class="input-group">
+                <label for="price2">価格（円）</label>
+                <input type="text" id="price2" class="input-field" placeholder="価格を入力" readonly>
+            </div>
+            <div class="unit-price" id="unitPrice2">
+                <div class="unit-price-label">単価</div>
+                <div class="unit-price-value">--</div>
+            </div>
+        </div>
+
+        <div id="result"></div>
+    </div>
+
+    <!-- テンキー -->
+    <div class="numpad-overlay" id="numpadOverlay">
+        <div class="numpad">
+            <div class="numpad-display" id="numpadDisplay">0</div>
+            <div class="numpad-grid">
+                <!-- 1行目 -->
+                <button class="numpad-btn" data-action="clear">C</button>
+                <button class="numpad-btn delete" id="deleteBtn">⌫</button>
+                <button class="numpad-btn special" data-operator="/"">÷</button>
+                <button class="numpad-btn special" data-operator="*">×</button>
+                
+                <!-- 2行目 -->
+                <button class="numpad-btn" data-number="7">7</button>
+                <button class="numpad-btn" data-number="8">8</button>
+                <button class="numpad-btn" data-number="9">9</button>
+                <button class="numpad-btn special" data-operator="-">-</button>
+                
+                <!-- 3行目 -->
+                <button class="numpad-btn" data-number="4">4</button>
+                <button class="numpad-btn" data-number="5">5</button>
+                <button class="numpad-btn" data-number="6">6</button>
+                <button class="numpad-btn special tall" data-operator="+">+</button>
+                
+                <!-- 4行目 -->
+                <button class="numpad-btn" data-number="1">1</button>
+                <button class="numpad-btn" data-number="2">2</button>
+                <button class="numpad-btn" data-number="3">3</button>
+                <!-- +ボタンが3行目から継続 -->
+                
+                <!-- 5行目 -->
+                <button class="numpad-btn wide" data-number="0">0</button>
+                <button class="numpad-btn" data-number=".">.</button>
+                <button class="numpad-btn special tall" data-action="equals">=</button>
+            </div>
+            <div class="numpad-actions">
+                <button class="numpad-btn" id="cancelBtn">キャンセル</button>
+                <button class="numpad-btn special" id="confirmBtn">決定</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class UnitPriceCalculator {
+            constructor() {
+                this.currentInput = null;
+                this.currentValue = '0';
+                this.previousValue = '';
+                this.operator = '';
+                this.waitingForOperand = false;
+                this.products = {
+                    product1: { volume: 0, price: 0 },
+                    product2: { volume: 0, price: 0 }
+                };
+                
+                this.initializeEventListeners();
+                this.registerServiceWorker();
+            }
+
+            initializeEventListeners() {
+                // 入力フィールドクリック時にテンキー表示
+                document.querySelectorAll('.input-field').forEach(field => {
+                    field.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        this.showNumpad(e.target);
+                    });
+                    
+                    // フォーカス時にもテンキー表示
+                    field.addEventListener('focus', (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        this.showNumpad(e.target);
+                    });
+                    
+                    // タッチイベントも追加（モバイル対応）
+                    field.addEventListener('touchstart', (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        this.showNumpad(e.target);
+                    });
+                });
+
+                // テンキーボタンのイベント
+                document.querySelectorAll('.numpad-btn[data-number]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        this.inputNumber(btn.dataset.number);
+                    });
+                });
+
+                document.querySelectorAll('.numpad-btn[data-operator]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        this.inputOperator(btn.dataset.operator);
+                    });
+                });
+
+                document.querySelectorAll('.numpad-btn[data-action]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        this.handleAction(btn.dataset.action);
+                    });
+                });
+
+                document.getElementById('deleteBtn').addEventListener('click', () => {
+                    this.deleteLastDigit();
+                });
+
+                document.getElementById('cancelBtn').addEventListener('click', () => {
+                    this.hideNumpad();
+                });
+
+                document.getElementById('confirmBtn').addEventListener('click', () => {
+                    this.confirmInput();
+                });
+
+                // オーバーレイクリックで閉じる
+                document.getElementById('numpadOverlay').addEventListener('click', (e) => {
+                    if (e.target === e.currentTarget) {
+                        this.hideNumpad();
+                    }
+                });
+
+                // ESCキーでテンキーを閉じる
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape' && document.getElementById('numpadOverlay').style.display === 'flex') {
+                        this.hideNumpad();
+                    }
+                });
+            }
+
+            showNumpad(inputField) {
+                // 既に同じフィールドのテンキーが開いている場合はスキップ
+                if (this.currentInput === inputField && document.getElementById('numpadOverlay').style.display === 'flex') {
+                    return;
+                }
+                
+                this.currentInput = inputField;
+                this.currentValue = inputField.value || '0';
+                this.previousValue = '';
+                this.operator = '';
+                this.waitingForOperand = false;
+                this.updateDisplay();
+                
+                // テンキーを表示
+                const overlay = document.getElementById('numpadOverlay');
+                overlay.style.display = 'flex';
+                
+                // 入力フィールドからフォーカスを外す
+                inputField.blur();
+            }
+
+            hideNumpad() {
+                const overlay = document.getElementById('numpadOverlay');
+                overlay.style.display = 'none';
+                this.currentInput = null;
+                this.currentValue = '0';
+                this.previousValue = '';
+                this.operator = '';
+                this.waitingForOperand = false;
+            }
+
+            updateDisplay() {
+                document.getElementById('numpadDisplay').textContent = this.currentValue;
+            }
+
+            inputNumber(number) {
+                if (this.waitingForOperand) {
+                    this.currentValue = number;
+                    this.waitingForOperand = false;
+                } else {
+                    if (this.currentValue === '0' && number !== '.') {
+                        this.currentValue = number;
+                    } else if (number === '.' && this.currentValue.includes('.')) {
+                        return;
+                    } else {
+                        this.currentValue += number;
+                    }
+                }
+                this.updateDisplay();
+            }
+
+            inputOperator(nextOperator) {
+                const inputValue = parseFloat(this.currentValue);
+
+                if (this.previousValue === '') {
+                    this.previousValue = inputValue;
+                } else if (this.operator) {
+                    const currentValue = this.previousValue || 0;
+                    const newValue = this.calculate(currentValue, inputValue, this.operator);
+
+                    this.currentValue = String(newValue);
+                    this.previousValue = newValue;
+                    this.updateDisplay();
+                }
+
+                this.waitingForOperand = true;
+                this.operator = nextOperator;
+            }
+
+            handleAction(action) {
+                switch (action) {
+                    case 'clear':
+                        this.currentValue = '0';
+                        this.previousValue = '';
+                        this.operator = '';
+                        this.waitingForOperand = false;
+                        this.updateDisplay();
+                        break;
+                    case 'equals':
+                        const inputValue = parseFloat(this.currentValue);
+                        if (this.previousValue !== '' && this.operator) {
+                            const newValue = this.calculate(this.previousValue, inputValue, this.operator);
+                            this.currentValue = String(newValue);
+                            this.previousValue = '';
+                            this.operator = '';
+                            this.waitingForOperand = true;
+                            this.updateDisplay();
+                        }
+                        break;
+                }
+            }
+
+            calculate(firstOperand, secondOperand, operator) {
+                switch (operator) {
+                    case '+':
+                        return firstOperand + secondOperand;
+                    case '-':
+                        return firstOperand - secondOperand;
+                    case '*':
+                        return firstOperand * secondOperand;
+                    case '/':
+                        return firstOperand / secondOperand;
+                    default:
+                        return secondOperand;
+                }
+            }
+
+            deleteLastDigit() {
+                if (this.currentValue.length > 1) {
+                    this.currentValue = this.currentValue.slice(0, -1);
+                } else {
+                    this.currentValue = '0';
+                }
+                this.updateDisplay();
+            }
+
+            confirmInput() {
+                if (this.currentInput) {
+                    // 決定ボタンを押したときに計算を実行
+                    const inputValue = parseFloat(this.currentValue);
+                    if (this.previousValue !== '' && this.operator) {
+                        const newValue = this.calculate(this.previousValue, inputValue, this.operator);
+                        this.currentValue = String(newValue);
+                        this.previousValue = '';
+                        this.operator = '';
+                        this.waitingForOperand = true;
+                        this.updateDisplay();
+                    }
+                    
+                    this.currentInput.value = this.currentValue;
+                    this.updateProductData();
+                    this.hideNumpad();
+                }
+            }
+
+            updateProductData() {
+                // 商品データを更新
+                const volume1 = parseFloat(document.getElementById('volume1').value) || 0;
+                const price1 = parseFloat(document.getElementById('price1').value) || 0;
+                const volume2 = parseFloat(document.getElementById('volume2').value) || 0;
+                const price2 = parseFloat(document.getElementById('price2').value) || 0;
+
+                this.products.product1 = { volume: volume1, price: price1 };
+                this.products.product2 = { volume: volume2, price: price2 };
+
+                // リアルタイムで単価を更新
+                this.updateUnitPrices();
+                this.compareProducts();
+            }
+
+            updateUnitPrices() {
+                // 商品1の単価
+                if (this.products.product1.volume > 0 && this.products.product1.price > 0) {
+                    const unitPrice1 = this.products.product1.price / this.products.product1.volume;
+                    document.querySelector('#unitPrice1 .unit-price-value').textContent = 
+                        `¥${unitPrice1.toFixed(2)}`;
+                } else {
+                    document.querySelector('#unitPrice1 .unit-price-value').textContent = '--';
+                }
+
+                // 商品2の単価
+                if (this.products.product2.volume > 0 && this.products.product2.price > 0) {
+                    const unitPrice2 = this.products.product2.price / this.products.product2.volume;
+                    document.querySelector('#unitPrice2 .unit-price-value').textContent = 
+                        `¥${unitPrice2.toFixed(2)}`;
+                } else {
+                    document.querySelector('#unitPrice2 .unit-price-value').textContent = '--';
+                }
+            }
+
+            compareProducts() {
+                const { product1, product2 } = this.products;
+
+                // すべての値が入力されていない場合は比較しない
+                if (!product1.volume || !product1.price || !product2.volume || !product2.price) {
+                    // 既存のハイライトをクリア
+                    document.querySelectorAll('.product').forEach(p => {
+                        p.classList.remove('winner');
+                        const badge = p.querySelector('.winner-badge');
+                        if (badge) badge.remove();
+                    });
+                    document.getElementById('result').innerHTML = '';
+                    return;
+                }
+
+                if (product1.volume <= 0 || product1.price <= 0 || product2.volume <= 0 || product2.price <= 0) {
+                    return;
+                }
+
+                // 単価計算
+                const unitPrice1 = product1.price / product1.volume;
+                const unitPrice2 = product2.price / product2.volume;
+
+                // 既存のハイライトをクリア
+                document.querySelectorAll('.product').forEach(p => {
+                    p.classList.remove('winner');
+                    const badge = p.querySelector('.winner-badge');
+                    if (badge) badge.remove();
+                });
+
+                // 結果表示
+                let resultHTML = '';
+                let winnerProduct, savings;
+
+                if (unitPrice1 < unitPrice2) {
+                    const product1 = document.getElementById('product1');
+                    product1.classList.add('winner');
+                    const badge = document.createElement('div');
+                    badge.className = 'winner-badge';
+                    badge.textContent = '🏆 お得！';
+                    product1.appendChild(badge);
+                    winnerProduct = '商品A';
+                    savings = ((unitPrice2 - unitPrice1) / unitPrice2 * 100).toFixed(1);
+                } else if (unitPrice2 < unitPrice1) {
+                    const product2 = document.getElementById('product2');
+                    product2.classList.add('winner');
+                    const badge = document.createElement('div');
+                    badge.className = 'winner-badge';
+                    badge.textContent = '🏆 お得！';
+                    product2.appendChild(badge);
+                    winnerProduct = '商品B';
+                    savings = ((unitPrice1 - unitPrice2) / unitPrice1 * 100).toFixed(1);
+                } else {
+                    resultHTML = '<div class="savings"><div class="savings-label">結果</div><div class="savings-value">どちらも同じ単価です</div></div>';
+                }
+
+                if (winnerProduct) {
+                    resultHTML = `
+                        <div class="savings">
+                            <div class="savings-label">${winnerProduct}の方がお得！</div>
+                            <div class="savings-value">${savings}% 安い</div>
+                        </div>
+                    `;
+                }
+
+                document.getElementById('result').innerHTML = resultHTML;
+            }
+
+            async registerServiceWorker() {
+                if ('serviceWorker' in navigator) {
+                    try {
+                        await navigator.serviceWorker.register('sw.js');
+                        console.log('Service Worker registered successfully');
+                    } catch (error) {
+                        console.log('Service Worker registration failed:', error);
+                    }
+                }
+            }
+        }
+
+        // アプリ初期化
+        document.addEventListener('DOMContentLoaded', () => {
+            new UnitPriceCalculator();
+        });
+
+    </script>
+</body>
+</html>
